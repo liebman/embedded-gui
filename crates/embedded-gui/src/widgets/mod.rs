@@ -623,23 +623,25 @@ pub struct WidgetNode<'a> {
     pub style_class: Option<StyleClassId>,
     pub focus_group: FocusGroupId,
     pub rect: Rect,
-    pub style: WidgetStyle,
+    pub style: crate::style::StyleRef,
     pub kind: WidgetKind<'a>,
     pub flags: WidgetFlags,
 }
 
 impl<'a> WidgetNode<'a> {
-    pub fn new<S>(id: WidgetId, rect: impl Into<Rect>, kind: WidgetKind<'a>, style: S) -> Self
-    where
-        S: Into<WidgetStyle>,
-    {
+    pub fn new(
+        id: WidgetId,
+        rect: impl Into<Rect>,
+        kind: WidgetKind<'a>,
+        style: crate::style::StyleRef,
+    ) -> Self {
         Self {
             id,
             parent: None,
             style_class: None,
             focus_group: FocusGroupId::ROOT,
             rect: rect.into(),
-            style: style.into(),
+            style,
             kind,
             flags: default_flags(kind),
         }
@@ -796,12 +798,13 @@ impl<'a> WidgetNode<'a> {
         &self,
         ctx: &mut RenderCtx<'_, D, C>,
         state: VisualState,
+        style: &WidgetStyle,
     ) -> Result<(), D::Error>
     where
         D: embedded_graphics_core::draw_target::DrawTarget<Color = Rgb565>,
         C: Compositor<D>,
     {
-        self.render_at(ctx, self.rect, state)
+        self.render_at(ctx, self.rect, state, style)
     }
 
     pub fn render_at<D, C>(
@@ -809,6 +812,7 @@ impl<'a> WidgetNode<'a> {
         ctx: &mut RenderCtx<'_, D, C>,
         rect: Rect,
         state: VisualState,
+        style: &WidgetStyle,
     ) -> Result<(), D::Error>
     where
         D: embedded_graphics_core::draw_target::DrawTarget<Color = Rgb565>,
@@ -821,34 +825,30 @@ impl<'a> WidgetNode<'a> {
         match self.kind {
             WidgetKind::Custom(c) => {
                 let mut canvas = crate::render::RenderCtxCanvas { ctx };
-                let _ = c.widget.render(&mut canvas, rect, &self.style, state);
+                let _ = c.widget.render(&mut canvas, rect, &*style, state);
                 Ok(())
             }
-            WidgetKind::Panel => render_panel(ctx, rect, self.style, state),
-            WidgetKind::Label(text) => render_label(ctx, rect, text, self.style),
-            WidgetKind::Button(text) => render_button(ctx, rect, text, self.style, state),
-            WidgetKind::ProgressBar { value } => {
-                render_progress(ctx, rect, value, self.style, state)
-            }
+            WidgetKind::Panel => render_panel(ctx, rect, *style, state),
+            WidgetKind::Label(text) => render_label(ctx, rect, text, *style),
+            WidgetKind::Button(text) => render_button(ctx, rect, text, *style, state),
+            WidgetKind::ProgressBar { value } => render_progress(ctx, rect, value, *style, state),
             #[cfg(feature = "rich-widgets")]
-            WidgetKind::Toggle { label, on } => {
-                render_toggle(ctx, rect, label, on, self.style, state)
-            }
+            WidgetKind::Toggle { label, on } => render_toggle(ctx, rect, label, on, *style, state),
             #[cfg(feature = "rich-widgets")]
             WidgetKind::Checkbox { label, checked } => {
-                render_checkbox(ctx, rect, label, checked, self.style, state)
+                render_checkbox(ctx, rect, label, checked, *style, state)
             }
             #[cfg(feature = "rich-widgets")]
             WidgetKind::Slider { value, min, max } => {
-                render_slider(ctx, rect, value, min, max, self.style, state)
+                render_slider(ctx, rect, value, min, max, *style, state)
             }
             #[cfg(feature = "rich-widgets")]
             WidgetKind::ValueLabel { label, value } => {
-                render_value_label(ctx, rect, label, value, self.style, state)
+                render_value_label(ctx, rect, label, value, *style, state)
             }
             #[cfg(feature = "rich-widgets")]
             WidgetKind::IconButton { icon, label } => {
-                render_icon_button(ctx, rect, icon, label, self.style, state)
+                render_icon_button(ctx, rect, icon, label, *style, state)
             }
             #[cfg(feature = "rich-widgets")]
             WidgetKind::List {
@@ -863,7 +863,7 @@ impl<'a> WidgetNode<'a> {
                 selected,
                 offset,
                 visible_rows,
-                self.style,
+                *style,
                 state,
             ),
             WidgetKind::CircularList {
@@ -878,29 +878,29 @@ impl<'a> WidgetNode<'a> {
                 selected,
                 offset,
                 visible_rows,
-                self.style,
+                *style,
                 state,
             ),
             #[cfg(feature = "rich-widgets")]
             WidgetKind::ScrollView {
                 offset_y,
                 content_h,
-            } => render_scroll_view(ctx, rect, offset_y, content_h, self.style, state),
+            } => render_scroll_view(ctx, rect, offset_y, content_h, *style, state),
             #[cfg(feature = "rich-widgets")]
             WidgetKind::Tabs { labels, selected } => {
-                render_tabs(ctx, rect, labels, selected, self.style, state)
+                render_tabs(ctx, rect, labels, selected, *style, state)
             }
             #[cfg(feature = "rich-widgets")]
             WidgetKind::Dialog { title, body } => {
-                render_dialog(ctx, rect, title, body, self.style, state)
+                render_dialog(ctx, rect, title, body, *style, state)
             }
             #[cfg(feature = "rich-widgets")]
             WidgetKind::Toast { text, ttl_ms } => {
-                render_toast(ctx, rect, text, ttl_ms, self.style, state)
+                render_toast(ctx, rect, text, ttl_ms, *style, state)
             }
             #[cfg(feature = "rich-widgets")]
             WidgetKind::Meter { value, min, max } => {
-                render_meter(ctx, rect, value, min, max, self.style, state)
+                render_meter(ctx, rect, value, min, max, *style, state)
             }
             #[cfg(feature = "rich-widgets")]
             WidgetKind::ArcGauge {
@@ -927,7 +927,7 @@ impl<'a> WidgetNode<'a> {
                 major_ticks,
                 minor_ticks,
                 show_value,
-                self.style,
+                *style,
                 state,
             ),
             #[cfg(feature = "rich-widgets")]
@@ -947,7 +947,7 @@ impl<'a> WidgetNode<'a> {
                 major_ticks,
                 minor_ticks,
                 show_value,
-                self.style,
+                *style,
                 state,
             ),
             #[cfg(feature = "rich-widgets")]
@@ -958,7 +958,7 @@ impl<'a> WidgetNode<'a> {
                 start_deg,
                 end_deg,
             } => render_gauge_needle(
-                ctx, rect, value, min, max, start_deg, end_deg, self.style, state,
+                ctx, rect, value, min, max, start_deg, end_deg, *style, state,
             ),
             WidgetKind::SweepingArc {
                 progress,
@@ -1006,7 +1006,7 @@ impl<'a> WidgetNode<'a> {
                 show_grid,
                 show_axes,
                 show_labels,
-                self.style,
+                *style,
                 state,
             ),
             WidgetKind::Plotter {
@@ -1018,19 +1018,18 @@ impl<'a> WidgetNode<'a> {
                 show_grid,
                 show_axes,
             } => render_plotter(
-                ctx, rect, values, head, min, max, thickness, show_grid, show_axes, self.style,
-                state,
+                ctx, rect, values, head, min, max, thickness, show_grid, show_axes, *style, state,
             ),
-            WidgetKind::Spinner { phase } => render_spinner(ctx, rect, phase, self.style, state),
+            WidgetKind::Spinner { phase } => render_spinner(ctx, rect, phase, *style, state),
             #[cfg(feature = "rich-widgets")]
             WidgetKind::Dropdown {
                 items,
                 selected,
                 open,
-            } => render_dropdown(ctx, rect, items, selected, open, self.style, state),
+            } => render_dropdown(ctx, rect, items, selected, open, *style, state),
             #[cfg(feature = "rich-widgets")]
             WidgetKind::Roller { items, selected } => {
-                render_roller(ctx, rect, items, selected, self.style, state)
+                render_roller(ctx, rect, items, selected, *style, state)
             }
             #[cfg(feature = "rich-widgets")]
             WidgetKind::Table {
@@ -1045,7 +1044,7 @@ impl<'a> WidgetNode<'a> {
                 separators,
                 cell_padding,
                 align,
-                self.style,
+                *style,
                 state,
             ),
             #[cfg(feature = "rich-widgets")]
@@ -1077,7 +1076,7 @@ impl<'a> WidgetNode<'a> {
                     tick_color,
                     needle_color,
                 };
-                scale.render(ctx, rect, self.style, state)
+                scale.render(ctx, rect, *style, state)
             }
             #[cfg(feature = "rich-widgets")]
             WidgetKind::Spinbox {
@@ -1098,7 +1097,7 @@ impl<'a> WidgetNode<'a> {
                     decimals,
                     focused_digit,
                 };
-                spinbox.render(ctx, rect, self.style, state)
+                spinbox.render(ctx, rect, *style, state)
             }
             #[cfg(feature = "rich-widgets")]
             WidgetKind::TextArea {
@@ -1117,7 +1116,7 @@ impl<'a> WidgetNode<'a> {
                 placeholder,
                 selection,
                 cursor_visible,
-                self.style,
+                *style,
                 state,
             ),
             #[cfg(feature = "rich-widgets")]
@@ -1129,24 +1128,22 @@ impl<'a> WidgetNode<'a> {
                 layout,
                 ..
             } => render_keyboard(
-                ctx, rect, keys, selected, cols, alt_keys, layout, self.style, state,
+                ctx, rect, keys, selected, cols, alt_keys, layout, *style, state,
             ),
-            WidgetKind::Image { image, fit } => {
-                render_image(ctx, rect, image, fit, self.style, state)
-            }
+            WidgetKind::Image { image, fit } => render_image(ctx, rect, image, fit, *style, state),
             WidgetKind::Carousel {
                 items,
                 selected,
                 spec,
-            } => render_carousel(ctx, rect, items, selected, &spec, self.style, state),
+            } => render_carousel(ctx, rect, items, selected, &spec, *style, state),
             WidgetKind::CompositeIcon { parts, spec } => {
-                render_composite_icon(ctx, rect, parts, &spec, self.style, state)
+                render_composite_icon(ctx, rect, parts, &spec, *style, state)
             }
-            WidgetKind::Border => ctx.stroke_rect(rect, self.style.resolve(state).border),
+            WidgetKind::Border => ctx.stroke_rect(rect, style.resolve(state).border),
             WidgetKind::Spacer => Ok(()),
             #[cfg(feature = "rich-widgets")]
             WidgetKind::Menu { items, selected } => {
-                render_menu(ctx, rect, items, selected, self.style, state)
+                render_menu(ctx, rect, items, selected, *style, state)
             }
             #[cfg(feature = "rich-widgets")]
             WidgetKind::RichMenu {
@@ -1161,7 +1158,7 @@ impl<'a> WidgetNode<'a> {
                 selected,
                 offset,
                 visible_rows,
-                self.style,
+                *style,
                 state,
             ),
             #[cfg(feature = "rich-widgets")]
@@ -1170,33 +1167,20 @@ impl<'a> WidgetNode<'a> {
                 title,
                 subtitle,
                 progress,
-            } => render_peek_reveal(
-                ctx, rect, icon, title, subtitle, progress, self.style, state,
-            ),
+            } => render_peek_reveal(ctx, rect, icon, title, subtitle, progress, *style, state),
             #[cfg(feature = "rich-widgets")]
             WidgetKind::GlanceTile {
                 icon,
                 title,
                 subtitle,
                 highlighted,
-            } => render_glance_tile(
-                ctx,
-                rect,
-                icon,
-                title,
-                subtitle,
-                highlighted,
-                self.style,
-                state,
-            ),
+            } => render_glance_tile(ctx, rect, icon, title, subtitle, highlighted, *style, state),
             #[cfg(feature = "rich-widgets")]
             WidgetKind::CardDeck { titles, selected } => {
-                render_card_deck(ctx, rect, titles, selected, self.style, state)
+                render_card_deck(ctx, rect, titles, selected, *style, state)
             }
             #[cfg(feature = "rich-widgets")]
-            WidgetKind::Reel { player, fit } => {
-                render_reel(ctx, rect, player, fit, self.style, state)
-            }
+            WidgetKind::Reel { player, fit } => render_reel(ctx, rect, player, fit, *style, state),
             #[cfg(feature = "rich-widgets")]
             WidgetKind::StateSurface {
                 state: surface_state,
@@ -1212,7 +1196,7 @@ impl<'a> WidgetNode<'a> {
                 message,
                 action,
                 busy_phase,
-                self.style,
+                *style,
                 state,
             ),
             #[cfg(feature = "rich-widgets")]
@@ -1220,7 +1204,7 @@ impl<'a> WidgetNode<'a> {
                 level,
                 text,
                 ttl_ms,
-            } => render_heads_up_banner(ctx, rect, level, text, ttl_ms, self.style, state),
+            } => render_heads_up_banner(ctx, rect, level, text, ttl_ms, *style, state),
             #[cfg(feature = "rich-widgets")]
             WidgetKind::NotificationActionSheet {
                 level,
@@ -1230,7 +1214,7 @@ impl<'a> WidgetNode<'a> {
                 selected,
                 open,
             } => render_notification_action_sheet(
-                ctx, rect, level, title, body, actions, selected, open, self.style, state,
+                ctx, rect, level, title, body, actions, selected, open, *style, state,
             ),
             #[cfg(feature = "rich-widgets")]
             WidgetKind::FeedTimeline {
@@ -1247,11 +1231,11 @@ impl<'a> WidgetNode<'a> {
                 offset,
                 visible_rows,
                 expanded,
-                self.style,
+                *style,
                 state,
             ),
             WidgetKind::Dial { value, min, max } => {
-                render_dial(ctx, rect, value, min, max, self.style, state)
+                render_dial(ctx, rect, value, min, max, *style, state)
             }
             WidgetKind::RlePlayer {
                 rle_data,
@@ -1266,7 +1250,7 @@ impl<'a> WidgetNode<'a> {
                 current_frame,
                 frame_width,
                 frame_height,
-                self.style,
+                *style,
                 state,
             ),
             #[cfg(feature = "rich-widgets")]
@@ -1287,7 +1271,7 @@ impl<'a> WidgetNode<'a> {
                 filter_count,
                 selected,
                 expanded,
-                self.style,
+                *style,
                 state,
             ),
         }
@@ -3908,19 +3892,7 @@ impl Default for WidgetNode<'_> {
             WidgetId::new(0),
             Rect::empty(),
             WidgetKind::Spacer,
-            WidgetStyle::new(Style {
-                background: None,
-                gradient: None,
-                font: crate::font::FontId::Tiny3x5,
-                foreground: Rgb565::WHITE,
-                text: Rgb565::WHITE,
-                accent: Rgb565::WHITE,
-                opacity: 255,
-                corner_radius: 0,
-                shadow: None,
-                border: Border::none(),
-                padding: crate::geometry::EdgeInsets::all(0),
-            }),
+            crate::style::StyleRef::Static(&crate::style::DEFAULT_STYLE),
         )
     }
 }
@@ -3935,7 +3907,7 @@ mod tests {
             WidgetId::new(1),
             Rect::new(0, 0, 10, 10),
             kind,
-            Style::new(),
+            crate::style::StyleRef::Static(&crate::style::DEFAULT_STYLE),
         )
     }
 
@@ -4120,14 +4092,27 @@ mod tests {
         let mut fb = Framebuffer::<100>::new(10, 10);
         let mut ctx = RenderCtx::new(&mut fb, Rect::new(0, 0, 10, 10));
         let panel_node = node(WidgetKind::Panel);
-        assert!(panel_node.render(&mut ctx, VisualState::Normal).is_ok());
+        assert!(
+            panel_node
+                .render(&mut ctx, VisualState::Normal, &crate::style::DEFAULT_STYLE)
+                .is_ok()
+        );
 
         let mut hidden = node(WidgetKind::Button("x"));
         hidden.flags.insert(WidgetFlags::HIDDEN);
-        assert!(hidden.render(&mut ctx, VisualState::Normal).is_ok());
         assert!(
             hidden
-                .render_at(&mut ctx, Rect::new(0, 0, 5, 5), VisualState::Pressed)
+                .render(&mut ctx, VisualState::Normal, &crate::style::DEFAULT_STYLE)
+                .is_ok()
+        );
+        assert!(
+            hidden
+                .render_at(
+                    &mut ctx,
+                    Rect::new(0, 0, 5, 5),
+                    VisualState::Pressed,
+                    &crate::style::DEFAULT_STYLE
+                )
                 .is_ok()
         );
     }
@@ -4151,10 +4136,20 @@ mod tests {
             single_line: false,
             accept_newline: true,
         };
-        let node = WidgetNode::new(WidgetId::new(2), Rect::new(0, 0, 100, 60), ta, Style::new());
+        let node = WidgetNode::new(
+            WidgetId::new(2),
+            Rect::new(0, 0, 100, 60),
+            ta,
+            crate::style::StyleRef::Static(&crate::style::DEFAULT_STYLE),
+        );
         assert!(
-            node.render_at(&mut ctx, Rect::new(0, 0, 100, 60), VisualState::Focused)
-                .is_ok()
+            node.render_at(
+                &mut ctx,
+                Rect::new(0, 0, 100, 60),
+                VisualState::Focused,
+                &crate::style::DEFAULT_STYLE
+            )
+            .is_ok()
         );
 
         let empty_buf = [0u8; TEXTAREA_CAPACITY];
@@ -4173,11 +4168,16 @@ mod tests {
             WidgetId::new(3),
             Rect::new(0, 60, 100, 40),
             placeholder_ta,
-            Style::new(),
+            crate::style::StyleRef::Static(&crate::style::DEFAULT_STYLE),
         );
         assert!(
             placeholder_node
-                .render_at(&mut ctx, Rect::new(0, 60, 100, 40), VisualState::Normal)
+                .render_at(
+                    &mut ctx,
+                    Rect::new(0, 60, 100, 40),
+                    VisualState::Normal,
+                    &crate::style::DEFAULT_STYLE
+                )
                 .is_ok()
         );
 
@@ -4200,11 +4200,16 @@ mod tests {
                 WidgetId::new(4),
                 Rect::new(0, 110, 100, 60),
                 kb,
-                Style::new(),
+                crate::style::StyleRef::Static(&crate::style::DEFAULT_STYLE),
             );
             assert!(
                 kb_node
-                    .render_at(&mut ctx, Rect::new(0, 110, 100, 60), VisualState::Focused)
+                    .render_at(
+                        &mut ctx,
+                        Rect::new(0, 110, 100, 60),
+                        VisualState::Focused,
+                        &crate::style::DEFAULT_STYLE
+                    )
                     .is_ok()
             );
         }
@@ -4221,11 +4226,16 @@ mod tests {
             WidgetId::new(5),
             Rect::new(0, 180, 50, 20),
             empty_kb,
-            Style::new(),
+            crate::style::StyleRef::Static(&crate::style::DEFAULT_STYLE),
         );
         assert!(
             empty_node
-                .render_at(&mut ctx, Rect::new(0, 180, 50, 20), VisualState::Normal)
+                .render_at(
+                    &mut ctx,
+                    Rect::new(0, 180, 50, 20),
+                    VisualState::Normal,
+                    &crate::style::DEFAULT_STYLE
+                )
                 .is_ok()
         );
     }
@@ -4250,11 +4260,16 @@ mod tests {
             WidgetId::new(6),
             Rect::new(0, 0, 100, 60),
             menu,
-            Style::new(),
+            crate::style::StyleRef::Static(&crate::style::DEFAULT_STYLE),
         );
         assert!(
-            node.render_at(&mut ctx, Rect::new(0, 0, 100, 60), VisualState::Focused)
-                .is_ok()
+            node.render_at(
+                &mut ctx,
+                Rect::new(0, 0, 100, 60),
+                VisualState::Focused,
+                &crate::style::DEFAULT_STYLE
+            )
+            .is_ok()
         );
     }
 }

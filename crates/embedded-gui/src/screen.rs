@@ -259,7 +259,8 @@ mod tests {
     fn screen_id_raw_and_default_lifecycle_hooks() {
         assert_eq!(ScreenId::new(7).raw(), 7);
 
-        let mut gui = GuiContext::<4, 4, 4>::new(Rect::new(0, 0, 32, 32));
+        let mut arena = [crate::style::DEFAULT_STYLE; 4];
+        let mut gui = GuiContext::<4, 4, 4>::new_with_styles(Rect::new(0, 0, 32, 32), &mut arena);
         gui.add_label(Rect::new(0, 0, 4, 4), "x", Style::label())
             .unwrap();
         let mut screen = DummyScreen;

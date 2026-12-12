@@ -355,7 +355,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
             VisualState::Normal
         };
 
-        let mut render_node = *node;
+        let render_node = *node;
         let class_style = node.style_class.and_then(|class| {
             self.class_styles
                 .iter()
@@ -364,17 +364,18 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         });
         let resolve_state_style = |vs: VisualState| {
             class_style
-                .map(|style| style.resolve(vs))
-                .unwrap_or_else(|| render_node.style.resolve(vs))
+                .map(|style| self.resolve_ref(style).resolve(vs))
+                .unwrap_or_else(|| self.resolved_style(&render_node).resolve(vs))
         };
         let active_style = if let Some((from, to, t)) = self.state_transition_progress(id) {
             lerp_style(resolve_state_style(from), resolve_state_style(to), t)
         } else {
             resolve_state_style(state)
         };
-        render_node.style = render_node.style.with_state_override(state, active_style);
+        let mut style = self.resolved_style(&render_node);
+        style = style.with_state_override(state, active_style);
 
-        render_node.render_at(ctx, bounds, state)?;
+        render_node.render_at(ctx, bounds, state, &style)?;
         ctx.set_clip(old_clip);
 
         let is_opaque_cover = active_style.background.is_some()
@@ -473,7 +474,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
             } else {
                 VisualState::Normal
             };
-            let mut render_node = *node;
+            let render_node = *node;
             let class_style = node.style_class.and_then(|class| {
                 self.class_styles
                     .iter()
@@ -482,8 +483,8 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
             });
             let resolve_state_style = |vs: VisualState| {
                 class_style
-                    .map(|style| style.resolve(vs))
-                    .unwrap_or_else(|| render_node.style.resolve(vs))
+                    .map(|style| self.resolve_ref(style).resolve(vs))
+                    .unwrap_or_else(|| self.resolved_style(&render_node).resolve(vs))
             };
             let active_style = if let Some((from, to, t)) = self.state_transition_progress(node.id)
             {
@@ -491,15 +492,16 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
             } else {
                 resolve_state_style(state)
             };
-            render_node.style = render_node.style.with_state_override(state, active_style);
+            let mut style = self.resolved_style(&render_node);
+            style = style.with_state_override(state, active_style);
             if opacity < 255 {
                 let apply = |v: u8| -> u8 { ((v as u16 * opacity as u16) / 255) as u8 };
-                render_node.style.normal.opacity = apply(render_node.style.normal.opacity);
-                render_node.style.focused.opacity = apply(render_node.style.focused.opacity);
-                render_node.style.pressed.opacity = apply(render_node.style.pressed.opacity);
-                render_node.style.disabled.opacity = apply(render_node.style.disabled.opacity);
+                style.normal.opacity = apply(style.normal.opacity);
+                style.focused.opacity = apply(style.focused.opacity);
+                style.pressed.opacity = apply(style.pressed.opacity);
+                style.disabled.opacity = apply(style.disabled.opacity);
             }
-            render_node.render_at(ctx, rect, state)?;
+            render_node.render_at(ctx, rect, state, &style)?;
             ctx.set_clip(old_clip);
         }
         Ok(())

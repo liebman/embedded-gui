@@ -19,6 +19,8 @@ pub enum GuiError {
     NotFound,
     Drawing,
     Formatting,
+    /// The context's style arena is absent or full.
+    StylesFull,
 }
 
 impl From<DirtyError> for GuiError {
@@ -235,7 +237,11 @@ pub struct GuiContext<
     pub(crate) widgets: Vec<WidgetNode<'a>, NODES>,
     pub(crate) subscriptions: Vec<(WidgetId, UiEventFilter), NODES>,
     pub(crate) dispatch_policies: Vec<(WidgetId, WidgetDispatchPolicy), NODES>,
-    pub(crate) class_styles: Vec<(StyleClassId, WidgetStyle), NODES>,
+    pub(crate) class_styles: Vec<(StyleClassId, crate::style::StyleRef), NODES>,
+    /// Styles that change at runtime, installed by the caller.
+    pub(crate) styles: Option<&'a mut [WidgetStyle]>,
+    /// Number of arena entries in use.
+    pub(crate) style_len: u16,
     pub(crate) events: Vec<UiEvent, EVENTS>,
     pub(crate) dirty: DirtyTracker<DIRTY>,
     pub(crate) theme: Theme,
@@ -267,12 +273,12 @@ pub struct GuiContext<
     pub(crate) textarea_undo: Vec<TextareaHistoryEntry, TEXTAREA_HISTORY_CAP>,
     #[cfg(feature = "textarea")]
     pub(crate) textarea_redo: Vec<TextareaHistoryEntry, TEXTAREA_HISTORY_CAP>,
+    pub(crate) haptic_sequencer: HapticSequencer,
+    pub(crate) translation_table: Option<&'a crate::i18n::TranslationTable<'a>>,
+    pub(crate) active_language: crate::i18n::LanguageId,
     pub(crate) theme_transition_from: Option<Theme>,
     pub(crate) theme_transition_to: Option<Theme>,
     pub(crate) theme_transition_duration_ms: u32,
     pub(crate) theme_transition_elapsed_ms: u32,
-    pub(crate) haptic_sequencer: HapticSequencer,
-    pub(crate) translation_table: Option<&'a crate::i18n::TranslationTable<'a>>,
-    pub(crate) active_language: crate::i18n::LanguageId,
     pub(crate) next_id: u16,
 }

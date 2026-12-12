@@ -1286,7 +1286,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
                 cursor,
                 ..
             } => {
-                let font = node.style.normal.font;
+                let font = self.resolved_style(node).normal.font;
                 let inner_w = node.rect.w.saturating_sub(2);
                 let cols = (inner_w / font.advance()).max(1) as usize;
                 Ok((textarea_text(text_buf, *text_len), *cursor, cols))
@@ -1614,29 +1614,32 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
     }
 
     pub fn set_widget_opacity(&mut self, id: WidgetId, opacity: u8) -> Result<(), GuiError> {
-        let node = self.node_mut(id).ok_or(GuiError::NotFound)?;
-        node.style.normal.opacity = opacity;
-        node.style.focused.opacity = opacity;
-        node.style.pressed.opacity = opacity;
-        node.style.disabled.opacity = opacity;
+        let index = self.promote_style(id)?;
+        let style = self.style_at_mut(index).ok_or(GuiError::StylesFull)?;
+        style.normal.opacity = opacity;
+        style.focused.opacity = opacity;
+        style.pressed.opacity = opacity;
+        style.disabled.opacity = opacity;
         self.mark_widget_dirty(id)
     }
 
     pub fn set_widget_corner_radius(&mut self, id: WidgetId, radius: u8) -> Result<(), GuiError> {
-        let node = self.node_mut(id).ok_or(GuiError::NotFound)?;
-        node.style.normal.corner_radius = radius;
-        node.style.focused.corner_radius = radius;
-        node.style.pressed.corner_radius = radius;
-        node.style.disabled.corner_radius = radius;
+        let index = self.promote_style(id)?;
+        let style = self.style_at_mut(index).ok_or(GuiError::StylesFull)?;
+        style.normal.corner_radius = radius;
+        style.focused.corner_radius = radius;
+        style.pressed.corner_radius = radius;
+        style.disabled.corner_radius = radius;
         self.mark_widget_dirty(id)
     }
 
     pub fn set_widget_accent(&mut self, id: WidgetId, accent: Rgb565) -> Result<(), GuiError> {
-        let node = self.node_mut(id).ok_or(GuiError::NotFound)?;
-        node.style.normal.accent = accent;
-        node.style.focused.accent = accent;
-        node.style.pressed.accent = accent;
-        node.style.disabled.accent = accent;
+        let index = self.promote_style(id)?;
+        let style = self.style_at_mut(index).ok_or(GuiError::StylesFull)?;
+        style.normal.accent = accent;
+        style.focused.accent = accent;
+        style.pressed.accent = accent;
+        style.disabled.accent = accent;
         self.mark_widget_dirty(id)
     }
 
@@ -1646,11 +1649,12 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
     /// labels) instead of `set_widget_accent`, which only affects the
     /// focused/pressed accent swatch.
     pub fn set_widget_text_color(&mut self, id: WidgetId, color: Rgb565) -> Result<(), GuiError> {
-        let node = self.node_mut(id).ok_or(GuiError::NotFound)?;
-        node.style.normal.text = color;
-        node.style.focused.text = color;
-        node.style.pressed.text = color;
-        node.style.disabled.text = color;
+        let index = self.promote_style(id)?;
+        let style = self.style_at_mut(index).ok_or(GuiError::StylesFull)?;
+        style.normal.text = color;
+        style.focused.text = color;
+        style.pressed.text = color;
+        style.disabled.text = color;
         self.mark_widget_dirty(id)
     }
 
@@ -1660,11 +1664,12 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
     /// `VisualState::Focused`). Use this to recolor a progress fill at
     /// runtime (e.g. a battery gauge's low/medium/high threshold color).
     pub fn set_widget_foreground(&mut self, id: WidgetId, color: Rgb565) -> Result<(), GuiError> {
-        let node = self.node_mut(id).ok_or(GuiError::NotFound)?;
-        node.style.normal.foreground = color;
-        node.style.focused.foreground = color;
-        node.style.pressed.foreground = color;
-        node.style.disabled.foreground = color;
+        let index = self.promote_style(id)?;
+        let style = self.style_at_mut(index).ok_or(GuiError::StylesFull)?;
+        style.normal.foreground = color;
+        style.focused.foreground = color;
+        style.pressed.foreground = color;
+        style.disabled.foreground = color;
         self.mark_widget_dirty(id)
     }
 
@@ -1676,11 +1681,12 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         id: WidgetId,
         background: Option<Rgb565>,
     ) -> Result<(), GuiError> {
-        let node = self.node_mut(id).ok_or(GuiError::NotFound)?;
-        node.style.normal.background = background;
-        node.style.focused.background = background;
-        node.style.pressed.background = background;
-        node.style.disabled.background = background;
+        let index = self.promote_style(id)?;
+        let style = self.style_at_mut(index).ok_or(GuiError::StylesFull)?;
+        style.normal.background = background;
+        style.focused.background = background;
+        style.pressed.background = background;
+        style.disabled.background = background;
         self.mark_widget_dirty(id)
     }
 

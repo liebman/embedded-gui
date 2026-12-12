@@ -89,7 +89,7 @@ impl<'a, 'ctx, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
     pub fn styled_label(
         &mut self,
         text: &'a str,
-        style: impl Into<WidgetStyle>,
+        style: impl Into<crate::style::StyleInput>,
     ) -> Result<WidgetId, GuiError> {
         self.ctx.add_label(self.bounds, text, style)
     }
@@ -103,7 +103,7 @@ impl<'a, 'ctx, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
     pub fn custom_widget(
         &mut self,
         widget: &'a (dyn crate::widget::CustomWidget + 'a),
-        style: impl Into<WidgetStyle>,
+        style: impl Into<crate::style::StyleInput>,
     ) -> Result<WidgetId, GuiError> {
         self.ctx.add_custom_widget(self.bounds, widget, style)
     }
@@ -456,7 +456,9 @@ mod tests {
 
     #[test]
     fn test_view_row_panel_and_flex_when_child_false() {
-        let mut ctx: GuiContext<32, 16, 16> = GuiContext::new(Rect::new(0, 0, 320, 240));
+        let mut arena = [crate::style::DEFAULT_STYLE; 8];
+        let mut ctx: GuiContext<'_, 32, 16, 16> =
+            GuiContext::new_with_styles(Rect::new(0, 0, 320, 240), &mut arena);
         let root = ctx
             .build_view(|cx| {
                 cx.row(|row| {
@@ -503,7 +505,9 @@ mod tests {
 
     #[test]
     fn test_guillotine_style_declarative_builder() {
-        let mut ctx: GuiContext<32, 16, 16> = GuiContext::new(Rect::new(0, 0, 320, 240));
+        let mut arena = [crate::style::DEFAULT_STYLE; 8];
+        let mut ctx: GuiContext<'_, 32, 16, 16> =
+            GuiContext::new_with_styles(Rect::new(0, 0, 320, 240), &mut arena);
         let root = ctx
             .build_view(|cx| {
                 cx.div(|div| {

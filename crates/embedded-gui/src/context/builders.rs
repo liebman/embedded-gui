@@ -24,7 +24,7 @@ pub struct WidgetBuilder<'a, 'ctx, W, const NODES: usize, const EVENTS: usize, c
     parent: Option<WidgetId>,
     style_class: Option<StyleClassId>,
     focus_group: FocusGroupId,
-    style: Option<WidgetStyle>,
+    style: Option<crate::style::StyleInput>,
 }
 
 impl<'a, 'ctx, W, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
@@ -63,15 +63,13 @@ where
         self
     }
 
-    pub fn with_style(mut self, style: impl Into<WidgetStyle>) -> Self {
+    pub fn with_style(mut self, style: impl Into<crate::style::StyleInput>) -> Self {
         self.style = Some(style.into());
         self
     }
 
     pub fn build(self) -> Result<WidgetId, GuiError> {
-        let style = self
-            .style
-            .unwrap_or_else(|| WidgetStyle::from(Style::default()));
+        let style = self.style.unwrap_or(crate::style::StyleInput::Themed);
         let id = self.ctx.add_widget(self.rect, WidgetKind::Spacer, style)?;
         if let Some(parent) = self.parent {
             self.ctx.add_child(parent, id)?;
@@ -114,7 +112,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let id = self.add_widget(
             rect,
@@ -127,13 +125,13 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
 
     pub fn add_panel<S>(&mut self, rect: impl Into<Rect>, style: S) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(rect, WidgetKind::Panel, style)
     }
 
     pub fn add_themed_panel(&mut self, rect: impl Into<Rect>) -> Result<WidgetId, GuiError> {
-        self.add_panel(rect, self.theme.panel)
+        self.add_panel(rect, crate::style::StyleInput::Themed)
     }
 
     pub fn add_label<S>(
@@ -143,7 +141,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(rect, WidgetKind::Label(text), style)
     }
@@ -153,7 +151,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         rect: impl Into<Rect>,
         text: &'a str,
     ) -> Result<WidgetId, GuiError> {
-        self.add_label(rect, text, self.theme.label)
+        self.add_label(rect, text, crate::style::StyleInput::Themed)
     }
 
     pub fn add_button<S>(
@@ -163,7 +161,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let id = self.add_widget(rect, WidgetKind::Button(text), style)?;
         self.ensure_focus();
@@ -175,7 +173,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         rect: impl Into<Rect>,
         text: &'a str,
     ) -> Result<WidgetId, GuiError> {
-        self.add_button(rect, text, self.theme.button)
+        self.add_button(rect, text, crate::style::StyleInput::Themed)
     }
 
     #[cfg(feature = "rich-widgets")]
@@ -186,7 +184,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(
             rect,
@@ -203,7 +201,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         rect: impl Into<Rect>,
         value: f32,
     ) -> Result<WidgetId, GuiError> {
-        self.add_progress_bar(rect, value, self.theme.progress)
+        self.add_progress_bar(rect, value, crate::style::StyleInput::Themed)
     }
 
     #[cfg(feature = "rich-widgets")]
@@ -215,7 +213,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let id = self.add_widget(rect, WidgetKind::Toggle { label, on }, style)?;
         self.ensure_focus();
@@ -229,7 +227,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         label: &'a str,
         on: bool,
     ) -> Result<WidgetId, GuiError> {
-        self.add_toggle(rect, label, on, self.theme.toggle)
+        self.add_toggle(rect, label, on, crate::style::StyleInput::Themed)
     }
 
     #[cfg(feature = "rich-widgets")]
@@ -241,7 +239,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let id = self.add_widget(rect, WidgetKind::Checkbox { label, checked }, style)?;
         self.ensure_focus();
@@ -255,7 +253,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         label: &'a str,
         checked: bool,
     ) -> Result<WidgetId, GuiError> {
-        self.add_checkbox(rect, label, checked, self.theme.checkbox)
+        self.add_checkbox(rect, label, checked, crate::style::StyleInput::Themed)
     }
 
     #[cfg(feature = "rich-widgets")]
@@ -268,7 +266,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let value = value.clamp(min.min(max), min.max(max));
         let id = self.add_widget(rect, WidgetKind::Slider { value, min, max }, style)?;
@@ -284,7 +282,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         min: f32,
         max: f32,
     ) -> Result<WidgetId, GuiError> {
-        self.add_slider(rect, value, min, max, self.theme.slider)
+        self.add_slider(rect, value, min, max, crate::style::StyleInput::Themed)
     }
 
     #[cfg(feature = "rich-widgets")]
@@ -296,7 +294,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(rect, WidgetKind::ValueLabel { label, value }, style)
     }
@@ -308,7 +306,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         label: &'a str,
         value: i32,
     ) -> Result<WidgetId, GuiError> {
-        self.add_value_label(rect, label, value, self.theme.value_label)
+        self.add_value_label(rect, label, value, crate::style::StyleInput::Themed)
     }
 
     #[cfg(feature = "rich-widgets")]
@@ -320,7 +318,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let id = self.add_widget(rect, WidgetKind::IconButton { icon, label }, style)?;
         self.ensure_focus();
@@ -334,7 +332,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         icon: char,
         label: &'a str,
     ) -> Result<WidgetId, GuiError> {
-        self.add_icon_button(rect, icon, label, self.theme.icon_button)
+        self.add_icon_button(rect, icon, label, crate::style::StyleInput::Themed)
     }
 
     #[cfg(feature = "rich-widgets")]
@@ -347,7 +345,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let selected = selected.min(items.len().saturating_sub(1));
         let id = self.add_widget(
@@ -375,7 +373,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let selected = selected.min(items.len().saturating_sub(1));
         let id = self.add_widget(
@@ -401,7 +399,13 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         selected: usize,
         visible_rows: usize,
     ) -> Result<WidgetId, GuiError> {
-        self.add_list(rect, items, selected, visible_rows, self.theme.list)
+        self.add_list(
+            rect,
+            items,
+            selected,
+            visible_rows,
+            crate::style::StyleInput::Themed,
+        )
     }
 
     pub fn add_circular_list<S>(
@@ -413,7 +417,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let selected = selected.min(items.len().saturating_sub(1));
         let id = self.add_widget(
@@ -437,7 +441,13 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         selected: usize,
         visible_rows: usize,
     ) -> Result<WidgetId, GuiError> {
-        self.add_circular_list(rect, items, selected, visible_rows, self.theme.list)
+        self.add_circular_list(
+            rect,
+            items,
+            selected,
+            visible_rows,
+            crate::style::StyleInput::Themed,
+        )
     }
 
     #[cfg(feature = "rich-widgets")]
@@ -449,7 +459,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let id = self.add_widget(
             rect,
@@ -470,7 +480,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         offset_y: i32,
         content_h: u32,
     ) -> Result<WidgetId, GuiError> {
-        self.add_scroll_view(rect, offset_y, content_h, self.theme.list)
+        self.add_scroll_view(rect, offset_y, content_h, crate::style::StyleInput::Themed)
     }
 
     #[cfg(feature = "rich-widgets")]
@@ -482,7 +492,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let selected = selected.min(labels.len().saturating_sub(1));
         let id = self.add_widget(rect, WidgetKind::Tabs { labels, selected }, style)?;
@@ -497,7 +507,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         labels: &'a [&'a str],
         selected: usize,
     ) -> Result<WidgetId, GuiError> {
-        self.add_tabs(rect, labels, selected, self.theme.tabs)
+        self.add_tabs(rect, labels, selected, crate::style::StyleInput::Themed)
     }
 
     #[cfg(feature = "rich-widgets")]
@@ -509,7 +519,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let id = self.add_widget(rect, WidgetKind::Dialog { title, body }, style)?;
         self.play_haptic(HapticPattern::Alert);
@@ -523,7 +533,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         title: &'a str,
         body: &'a str,
     ) -> Result<WidgetId, GuiError> {
-        self.add_dialog(rect, title, body, self.theme.dialog)
+        self.add_dialog(rect, title, body, crate::style::StyleInput::Themed)
     }
 
     #[cfg(feature = "rich-widgets")]
@@ -535,7 +545,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let id = self.add_widget(rect, WidgetKind::Toast { text, ttl_ms }, style)?;
         self.play_haptic(HapticPattern::Success);
@@ -549,7 +559,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         text: &'a str,
         ttl_ms: u32,
     ) -> Result<WidgetId, GuiError> {
-        self.add_toast(rect, text, ttl_ms, self.theme.toast)
+        self.add_toast(rect, text, ttl_ms, crate::style::StyleInput::Themed)
     }
 
     #[cfg(feature = "rich-widgets")]
@@ -562,7 +572,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(rect, WidgetKind::Meter { value, min, max }, style)
     }
@@ -575,7 +585,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         min: f32,
         max: f32,
     ) -> Result<WidgetId, GuiError> {
-        self.add_meter(rect, value, min, max, self.theme.meter)
+        self.add_meter(rect, value, min, max, crate::style::StyleInput::Themed)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -593,7 +603,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(
             rect,
@@ -623,7 +633,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(
             rect,
@@ -654,7 +664,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(
             rect,
@@ -685,7 +695,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(
             rect,
@@ -710,7 +720,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(
             rect,
@@ -740,7 +750,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(
             rect,
@@ -765,7 +775,14 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         min: f32,
         max: f32,
     ) -> Result<WidgetId, GuiError> {
-        self.add_plotter(rect, values, head, min, max, self.theme.panel)
+        self.add_plotter(
+            rect,
+            values,
+            head,
+            min,
+            max,
+            crate::style::StyleInput::Themed,
+        )
     }
 
     #[cfg(feature = "rich-widgets")]
@@ -869,7 +886,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
     #[cfg(feature = "rich-widgets")]
     pub fn add_spinner<S>(&mut self, rect: Rect, phase: f32, style: S) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(rect, WidgetKind::Spinner { phase }, style)
     }
@@ -883,7 +900,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let selected = selected.min(items.len().saturating_sub(1));
         let id = self.add_widget(
@@ -908,7 +925,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let selected = selected.min(items.len().saturating_sub(1));
         let id = self.add_widget(rect, WidgetKind::Roller { items, selected }, style)?;
@@ -924,7 +941,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(
             rect,
@@ -976,7 +993,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(
             rect,
@@ -1008,7 +1025,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_scale(rect, ScaleMode::Radial, min, max, value, style)
     }
@@ -1023,7 +1040,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_scale(rect, ScaleMode::LinearHorizontal, min, max, value, style)
     }
@@ -1038,7 +1055,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(
             rect,
@@ -1064,7 +1081,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let cursor = text.chars().count();
         let (text_buf, text_len) = textarea_storage_from_str(text);
@@ -1097,7 +1114,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_keyboard_with_alt(rect, keys, None, cols, target, style)
     }
@@ -1113,7 +1130,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let id = self.add_widget(
             rect,
@@ -1139,7 +1156,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(rect, WidgetKind::Image { image, fit }, style)
     }
@@ -1155,7 +1172,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(
             rect,
@@ -1177,7 +1194,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(rect, WidgetKind::CompositeIcon { parts, spec }, style)
     }
@@ -1192,7 +1209,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(
             rect,
@@ -1216,7 +1233,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let id = self.add_widget(
             rect,
@@ -1241,7 +1258,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(
             rect,
@@ -1262,7 +1279,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(rect, WidgetKind::Reel { player, fit }, style)
     }
@@ -1278,7 +1295,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(
             rect,
@@ -1303,7 +1320,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(
             rect,
@@ -1330,7 +1347,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(
             rect,
@@ -1348,13 +1365,13 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
 
     pub fn add_border<S>(&mut self, rect: Rect, style: S) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(rect, WidgetKind::Border, style)
     }
 
     pub fn add_spacer(&mut self, rect: Rect) -> Result<WidgetId, GuiError> {
-        self.add_widget(rect, WidgetKind::Spacer, Style::default())
+        self.add_widget(rect, WidgetKind::Spacer, crate::style::StyleInput::Themed)
     }
 
     #[cfg(feature = "rich-widgets")]
@@ -1366,7 +1383,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let selected = selected.min(items.len().saturating_sub(1));
         let id = self.add_widget(rect, WidgetKind::Menu { items, selected }, style)?;
@@ -1384,7 +1401,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let selected = selected.min(cells.len().saturating_sub(1));
         let id = self.add_widget(
@@ -1410,7 +1427,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let value = value.clamp(min, max);
         let id = self.add_widget(rect, WidgetKind::Dial { value, min, max }, style)?;
@@ -1425,7 +1442,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         min: f32,
         max: f32,
     ) -> Result<WidgetId, GuiError> {
-        self.add_dial(rect, value, min, max, self.theme.button)
+        self.add_dial(rect, value, min, max, crate::style::StyleInput::Themed)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1440,7 +1457,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         self.add_widget(
             rect,
@@ -1473,7 +1490,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
             frame_height,
             total_frames,
             frame_duration_ms,
-            self.theme.panel,
+            crate::style::StyleInput::Themed,
         )
     }
 
@@ -1485,7 +1502,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let id = self.add_widget(
             rect,
@@ -1510,6 +1527,6 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         rect: Rect,
         suggestions: &'a [&'a str],
     ) -> Result<WidgetId, GuiError> {
-        self.add_autocomplete_widget(rect, suggestions, self.theme.panel)
+        self.add_autocomplete_widget(rect, suggestions, crate::style::StyleInput::Themed)
     }
 }

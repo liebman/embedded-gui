@@ -17,6 +17,8 @@ mod tests {
     use crate::GuiContext;
     use crate::geometry::Rect;
     use crate::input::{InputEvent, PointerButton, UiEvent};
+    use embedded_graphics_core::pixelcolor::Rgb565;
+    use embedded_graphics_core::pixelcolor::RgbColor as _;
 
     #[test]
     fn test_context_initialization() {
@@ -263,5 +265,49 @@ mod tests {
             assert_eq!(fut.poll(&mut cx), Poll::Ready(Ok(())));
         }
         assert_eq!(async_panel.flushes, chunks_flushed);
+    }
+
+    #[test]
+    fn styles_stay_static_without_an_arena() {
+        use crate::style::{DEFAULT_STYLE, StyleRef};
+
+        let mut gui = GuiContext::<4, 2, 4>::new(Rect::new(0, 0, 32, 32));
+        let id = gui
+            .add_label(Rect::new(0, 0, 8, 8), "x", &DEFAULT_STYLE)
+            .unwrap();
+        assert!(matches!(gui.node(id).unwrap().style, StyleRef::Static(_)));
+
+        // A themed node stores no style and follows the theme.
+        let themed = gui.add_themed_label(Rect::new(0, 8, 8, 8), "t").unwrap();
+        assert!(matches!(gui.node(themed).unwrap().style, StyleRef::Themed));
+
+        // An owned style needs the arena, and a context without one says so.
+        assert!(matches!(
+            gui.set_widget_style(id, DEFAULT_STYLE),
+            Err(crate::GuiError::StylesFull)
+        ));
+    }
+
+    #[test]
+    fn an_arena_supports_owned_styles_and_promotion() {
+        use crate::style::{DEFAULT_STYLE, StyleRef};
+
+        let mut arena = [DEFAULT_STYLE; 4];
+        let mut gui = GuiContext::<8, 2, 4>::new_with_styles(Rect::new(0, 0, 32, 32), &mut arena);
+        let id = gui
+            .add_label(Rect::new(0, 0, 8, 8), "x", DEFAULT_STYLE)
+            .unwrap();
+        assert!(matches!(gui.node(id).unwrap().style, StyleRef::Owned(0)));
+
+        // The second write reuses the node's slot.
+        gui.set_widget_style(id, DEFAULT_STYLE).unwrap();
+        assert!(matches!(gui.node(id).unwrap().style, StyleRef::Owned(0)));
+
+        // A property setter promotes a static node into its own slot.
+        let stat = gui
+            .add_label(Rect::new(0, 8, 8, 8), "s", &DEFAULT_STYLE)
+            .unwrap();
+        gui.set_widget_text_color(stat, Rgb565::RED).unwrap();
+        assert!(matches!(gui.node(stat).unwrap().style, StyleRef::Owned(1)));
     }
 }

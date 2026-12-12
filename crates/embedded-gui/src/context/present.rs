@@ -89,7 +89,8 @@ mod tests {
 
     #[test]
     fn try_present_dirty_uses_bounding_region() {
-        let mut gui = GuiContext::<4, 4, 4>::new(Rect::new(0, 0, 64, 64));
+        let mut arena = [crate::style::DEFAULT_STYLE; 4];
+        let mut gui = GuiContext::<4, 4, 4>::new_with_styles(Rect::new(0, 0, 64, 64), &mut arena);
         gui.add_label(Rect::new(4, 4, 20, 8), "hi", Style::label())
             .unwrap();
         let mut swap = make_swap();
@@ -102,7 +103,8 @@ mod tests {
         let mut swap = make_swap();
         assert!(empty.try_present_dirty(&mut swap).is_ok());
 
-        let mut gui = GuiContext::<4, 4, 4>::new(Rect::new(0, 0, 64, 64));
+        let mut arena = [crate::style::DEFAULT_STYLE; 4];
+        let mut gui = GuiContext::<4, 4, 4>::new_with_styles(Rect::new(0, 0, 64, 64), &mut arena);
         gui.add_label(Rect::new(0, 0, 4, 4), "x", Style::label())
             .unwrap();
         gui.clear_widgets().unwrap();

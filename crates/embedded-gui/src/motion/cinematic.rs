@@ -617,8 +617,9 @@ mod tests {
 
     #[test]
     fn cinematic_setup_helpers_and_story_apply() {
-        let mut gui: GuiContext<12, 8, 8> =
-            GuiContext::new(crate::geometry::Rect::new(0, 0, 200, 100));
+        let mut arena = [crate::style::DEFAULT_STYLE; 12];
+        let mut gui: GuiContext<'_, 12, 8, 8> =
+            GuiContext::new_with_styles(crate::geometry::Rect::new(0, 0, 200, 100), &mut arena);
         let id1 = gui
             .add_label(
                 crate::geometry::Rect::new(0, 0, 20, 10),

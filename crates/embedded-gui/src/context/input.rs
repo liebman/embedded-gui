@@ -506,11 +506,12 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         style: S,
     ) -> Result<WidgetId, GuiError>
     where
-        S: Into<WidgetStyle>,
+        S: Into<crate::style::StyleInput>,
     {
         let rect = rect.into();
         let id = WidgetId::new(self.next_id);
         self.next_id = self.next_id.saturating_add(1).max(1);
+        let style = self.intern_style(style.into())?;
         let node = WidgetNode::new(id, rect, kind, style);
         self.widgets.push(node).map_err(|_| GuiError::WidgetsFull)?;
         self.dirty.add(rect)?;
@@ -523,7 +524,7 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
 
     pub(crate) fn intrinsic_size(&self, id: WidgetId) -> Option<(u32, u32)> {
         let node = self.node(id)?;
-        let style = node.style.resolve(VisualState::Normal);
+        let style = self.resolved_style(node).resolve(VisualState::Normal);
         let pad_x = style.padding.left.max(0) as u32 + style.padding.right.max(0) as u32;
         let pad_y = style.padding.top.max(0) as u32 + style.padding.bottom.max(0) as u32;
         let border = style.border.width as u32 * 2;
@@ -1954,9 +1955,12 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         let rect = self.absolute_rect(id).ok_or(GuiError::NotFound)?;
         #[cfg(feature = "rich-widgets")]
         let visual_state = self.current_visual_state(id);
-        let node = self.node_mut(id).ok_or(GuiError::NotFound)?;
         #[cfg(feature = "rich-widgets")]
-        let style = node.style;
+        let style = {
+            let node = self.node(id).ok_or(GuiError::NotFound)?;
+            self.resolved_style(node)
+        };
+        let node = self.node_mut(id).ok_or(GuiError::NotFound)?;
         match &mut node.kind {
             WidgetKind::Dial { value, min, max } => {
                 let cx = rect.x + rect.w as i32 / 2;

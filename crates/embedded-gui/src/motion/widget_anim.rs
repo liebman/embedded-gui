@@ -1139,7 +1139,7 @@ impl<const TRACKS: usize, const BINDINGS: usize> WidgetAnimator<TRACKS, BINDINGS
                         .iter()
                         .find(|node| node.id == binding.widget_id)
                         .ok_or(GuiError::NotFound)?;
-                    let mut accent = node.style.normal.accent;
+                    let mut accent = gui.resolved_style(node).normal.accent;
                     match binding.property {
                         AnimatedProperty::AccentR => {
                             accent = Rgb565::new(

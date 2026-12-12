@@ -24,6 +24,8 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
             subscriptions: Vec::new(),
             dispatch_policies: Vec::new(),
             class_styles: Vec::new(),
+            styles: None,
+            style_len: 0,
             events: Vec::new(),
             dirty,
             theme: Theme::default(),
@@ -55,15 +57,95 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
             textarea_undo: Vec::new(),
             #[cfg(feature = "textarea")]
             textarea_redo: Vec::new(),
+            haptic_sequencer: HapticSequencer::new(),
+            translation_table: None,
+            active_language: crate::i18n::LanguageId::EN,
             theme_transition_from: None,
             theme_transition_to: None,
             theme_transition_duration_ms: 0,
             theme_transition_elapsed_ms: 0,
-            haptic_sequencer: HapticSequencer::new(),
-            translation_table: None,
-            active_language: crate::i18n::LanguageId::EN,
             next_id: 1,
         }
+    }
+
+    /// Creates a context that copies runtime styles into `styles`.
+    ///
+    /// A context created with [`GuiContext::new`] has no arena: static and themed
+    /// styles work, and a call that needs an owned style returns
+    /// [`GuiError::StylesFull`].
+    pub fn new_with_styles(viewport: Rect, styles: &'a mut [WidgetStyle]) -> Self {
+        let mut ctx = Self::new(viewport);
+        ctx.styles = Some(styles);
+        ctx
+    }
+
+    /// Copies `style` into the arena and returns its entry.
+    pub(crate) fn intern_owned(&mut self, style: WidgetStyle) -> Result<u16, GuiError> {
+        let len = self.style_len as usize;
+        let Some(slot) = self.styles.as_mut().and_then(|arena| arena.get_mut(len)) else {
+            return Err(GuiError::StylesFull);
+        };
+        *slot = style;
+        self.style_len = self.style_len.saturating_add(1);
+        Ok(len as u16)
+    }
+
+    /// Applies a builder's style input.
+    pub(crate) fn intern_style(
+        &mut self,
+        input: crate::style::StyleInput,
+    ) -> Result<crate::style::StyleRef, GuiError> {
+        use crate::style::{StyleInput, StyleRef};
+        Ok(match input {
+            StyleInput::Static(style) => StyleRef::Static(style),
+            StyleInput::Themed => StyleRef::Themed,
+            StyleInput::Ref(style) => style,
+            StyleInput::Owned(style) => StyleRef::Owned(self.intern_owned(style)?),
+        })
+    }
+
+    pub(crate) fn style_at(&self, index: u16) -> Option<&WidgetStyle> {
+        self.styles.as_ref()?.get(index as usize)
+    }
+
+    pub(crate) fn style_at_mut(&mut self, index: u16) -> Option<&mut WidgetStyle> {
+        self.styles.as_mut()?.get_mut(index as usize)
+    }
+
+    /// Resolves a style reference that does not belong to a node.
+    pub(crate) fn resolve_ref(&self, style: crate::style::StyleRef) -> WidgetStyle {
+        match style {
+            crate::style::StyleRef::Static(style) => *style,
+            crate::style::StyleRef::Themed => crate::style::DEFAULT_STYLE,
+            crate::style::StyleRef::Owned(index) => self
+                .style_at(index)
+                .copied()
+                .unwrap_or(crate::style::DEFAULT_STYLE),
+        }
+    }
+
+    /// Resolves a node's style for rendering.
+    pub(crate) fn resolved_style(&self, node: &WidgetNode<'a>) -> WidgetStyle {
+        match node.style {
+            crate::style::StyleRef::Themed => self.theme.widget_style_for_kind(&node.kind),
+            style => self.resolve_ref(style),
+        }
+    }
+
+    /// Gives `id` a slot in the arena, copying its current style in.
+    pub(crate) fn promote_style(&mut self, id: WidgetId) -> Result<u16, GuiError> {
+        let current = {
+            let node = self.node(id).ok_or(GuiError::NotFound)?;
+            if let crate::style::StyleRef::Owned(index) = node.style {
+                return Ok(index);
+            }
+            self.resolved_style(node)
+        };
+        let index = self.intern_owned(current)?;
+        if let Some(node) = self.node_mut(id) {
+            node.style = crate::style::StyleRef::Owned(index);
+        }
+        Ok(index)
     }
 
     pub const fn viewport(&self) -> Rect {
@@ -338,9 +420,26 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
 
     pub fn set_theme(&mut self, theme: Theme) -> Result<(), GuiError> {
         self.theme = theme;
-        for node in self.widgets.iter_mut() {
-            if node.style_class.is_none() {
-                node.style = theme.widget_style_for_kind(&node.kind);
+        {
+            let Self {
+                widgets,
+                styles,
+                theme,
+                ..
+            } = self;
+            let mut arena = styles.as_deref_mut();
+            for node in widgets.iter_mut() {
+                if node.style_class.is_some() {
+                    continue;
+                }
+                match node.style {
+                    crate::style::StyleRef::Owned(index) => {
+                        if let Some(slot) = arena.as_mut().and_then(|a| a.get_mut(index as usize)) {
+                            *slot = theme.widget_style_for_kind(&node.kind);
+                        }
+                    }
+                    _ => node.style = crate::style::StyleRef::Themed,
+                }
             }
         }
         self.dirty.mark_all(self.viewport)?;
@@ -348,8 +447,28 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
     }
 
     pub fn set_widget_style(&mut self, id: WidgetId, style: WidgetStyle) -> Result<(), GuiError> {
+        self.node(id).ok_or(GuiError::NotFound)?;
+        let index = match self.node(id).map(|node| node.style) {
+            Some(crate::style::StyleRef::Owned(index)) => {
+                let slot = self.style_at_mut(index).ok_or(GuiError::StylesFull)?;
+                *slot = style;
+                index
+            }
+            _ => self.intern_owned(style)?,
+        };
         let node = self.node_mut(id).ok_or(GuiError::NotFound)?;
-        node.style = style;
+        node.style = crate::style::StyleRef::Owned(index);
+        self.mark_subtree_dirty(id)
+    }
+
+    /// Points `id` at a style in flash.
+    pub fn set_widget_style_static(
+        &mut self,
+        id: WidgetId,
+        style: &'static WidgetStyle,
+    ) -> Result<(), GuiError> {
+        let node = self.node_mut(id).ok_or(GuiError::NotFound)?;
+        node.style = crate::style::StyleRef::Static(style);
         self.mark_subtree_dirty(id)
     }
 
@@ -484,18 +603,20 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         self.haptic_sequencer.current_intensity()
     }
 
-    pub fn set_style_class<S>(&mut self, class: StyleClassId, style: S) -> Result<(), GuiError>
-    where
-        S: Into<WidgetStyle>,
-    {
+    pub fn set_style_class(
+        &mut self,
+        class: StyleClassId,
+        style: impl Into<crate::style::StyleInput>,
+    ) -> Result<(), GuiError> {
         if class == StyleClassId::NONE {
             return Ok(());
         }
+        let style = self.intern_style(style.into())?;
         if let Some((_, slot)) = self.class_styles.iter_mut().find(|(id, _)| *id == class) {
-            *slot = style.into();
+            *slot = style;
         } else {
             self.class_styles
-                .push((class, style.into()))
+                .push((class, style))
                 .map_err(|_| GuiError::WidgetsFull)?;
         }
         self.dirty.mark_all(self.viewport)?;
@@ -519,13 +640,30 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         if class == StyleClassId::NONE {
             return Ok(());
         }
-        if let Some((_, slot)) = self.class_styles.iter_mut().find(|(id, _)| *id == class) {
+        let index = match self
+            .class_styles
+            .iter()
+            .find(|(id, _)| *id == class)
+            .map(|(_, style)| *style)
+        {
+            Some(crate::style::StyleRef::Owned(index)) => index,
+            existing => {
+                let base = existing
+                    .map(|style| self.resolve_ref(style))
+                    .unwrap_or(crate::style::DEFAULT_STYLE);
+                let index = self.intern_owned(base)?;
+                if let Some((_, slot)) = self.class_styles.iter_mut().find(|(id, _)| *id == class) {
+                    *slot = crate::style::StyleRef::Owned(index);
+                } else {
+                    self.class_styles
+                        .push((class, crate::style::StyleRef::Owned(index)))
+                        .map_err(|_| GuiError::WidgetsFull)?;
+                }
+                index
+            }
+        };
+        if let Some(slot) = self.style_at_mut(index) {
             *slot = slot.with_state_override(state, style);
-        } else {
-            let base = WidgetStyle::new(Style::new()).with_state_override(state, style);
-            self.class_styles
-                .push((class, base))
-                .map_err(|_| GuiError::WidgetsFull)?;
         }
         self.dirty.mark_all(self.viewport)?;
         Ok(())
@@ -548,11 +686,10 @@ impl<'a, const NODES: usize, const EVENTS: usize, const DIRTY: usize>
         to: VisualState,
         t: f32,
     ) -> Result<(), GuiError> {
-        let node = self.node_mut(id).ok_or(GuiError::NotFound)?;
-        let a = node.style.resolve(from);
-        let b = node.style.resolve(to);
-        let blended = lerp_style(a, b, t);
-        node.style = node.style.with_state_override(VisualState::Normal, blended);
+        let index = self.promote_style(id)?;
+        let slot = self.style_at_mut(index).ok_or(GuiError::StylesFull)?;
+        let blended = lerp_style(slot.resolve(from), slot.resolve(to), t);
+        *slot = slot.with_state_override(VisualState::Normal, blended);
         self.mark_subtree_dirty(id)
     }
 

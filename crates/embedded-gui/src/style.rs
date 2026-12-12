@@ -2,6 +2,65 @@ use embedded_graphics_core::pixelcolor::{Rgb565, RgbColor};
 
 use crate::{font::FontId, geometry::EdgeInsets};
 
+/// Where a widget's style lives.
+///
+/// A node stores this instead of a whole `WidgetStyle`, so a screen whose styles
+/// are constants pays four bytes per node rather than the style itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StyleRef {
+    /// A style in flash; it cannot change.
+    Static(&'static WidgetStyle),
+    /// The context's theme, resolved when the node is rendered. Follows
+    /// [`GuiContext::set_theme`](crate::GuiContext::set_theme).
+    Themed,
+    /// An entry in the context's style arena, installed with
+    /// [`GuiContext::new_with_styles`](crate::GuiContext::new_with_styles).
+    Owned(u16),
+}
+
+/// A style handed to a widget builder.
+///
+/// `Owned` values are copied into the context's arena; the other variants are
+/// stored as they are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StyleInput {
+    /// A style in flash.
+    Static(&'static WidgetStyle),
+    /// The context's theme.
+    Themed,
+    /// A style the caller owns; the context copies it into its arena.
+    Owned(WidgetStyle),
+    /// A style reference the caller already interned.
+    Ref(StyleRef),
+}
+
+impl From<WidgetStyle> for StyleInput {
+    fn from(style: WidgetStyle) -> Self {
+        Self::Owned(style)
+    }
+}
+
+impl From<Style> for StyleInput {
+    fn from(style: Style) -> Self {
+        Self::Owned(WidgetStyle::new(style))
+    }
+}
+
+impl From<&'static WidgetStyle> for StyleInput {
+    fn from(style: &'static WidgetStyle) -> Self {
+        Self::Static(style)
+    }
+}
+
+impl From<StyleRef> for StyleInput {
+    fn from(style: StyleRef) -> Self {
+        Self::Ref(style)
+    }
+}
+
+/// The style used where a neutral default is needed.
+pub static DEFAULT_STYLE: WidgetStyle = WidgetStyle::new(Style::new());
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Border {
     pub color: Rgb565,
